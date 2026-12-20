@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="JoCAD Viewer">
-<meta name="theme-color" content="#172554">
+<meta name="theme-color" id="themeColor" content="#172554">
 <link rel="apple-touch-icon" sizes="180x180" href="jocad-viewer-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="jocad-viewer-192.png">
 <link rel="manifest" href="jocad-viewer.webmanifest">
@@ -29,12 +29,14 @@
 --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.45 var(--font);-webkit-font-smoothing:antialiased;overflow:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+html,body{height:100%;margin:0}
+@media (display-mode:standalone){html,body{height:100vh;height:100lvh}}
+html.standalone,html.standalone body{height:100vh;height:100lvh}
+body{margin:0;position:relative;background:var(--bg);color:var(--ink);font:400 16px/1.45 var(--font);-webkit-font-smoothing:antialiased;overflow:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
 button:focus-visible,[tabindex]:focus-visible{outline:2.5px solid var(--blue);outline-offset:2px}
 svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.screen{position:fixed;inset:0;display:flex;flex-direction:column}
+.screen{position:absolute;top:0;left:0;width:100%;height:100%;display:flex;flex-direction:column}
 .hidden{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -183,9 +185,9 @@ body.dark .tab.on{background:#323846;color:#fff}
 </section>
 
 <style>
-.scrim{position:fixed;inset:0;background:rgba(2,6,23,.32);opacity:0;transition:opacity .25s;z-index:20}
+.scrim{position:absolute;top:0;left:0;width:100%;height:100%;background:rgba(2,6,23,.32);opacity:0;transition:opacity .25s;z-index:20}
 .scrim.show{opacity:1}
-.sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;max-height:min(78vh,680px);display:flex;flex-direction:column;background:var(--bg);border-radius:22px 22px 0 0;box-shadow:0 -10px 40px rgba(2,6,23,.25);transform:translateY(104%);transition:transform .3s cubic-bezier(.2,.8,.2,1);padding-bottom:var(--sb);margin:0 auto;max-width:640px}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:21;max-height:min(78vh,680px);display:flex;flex-direction:column;background:var(--bg);border-radius:22px 22px 0 0;box-shadow:0 -10px 40px rgba(2,6,23,.25);transform:translateY(104%);transition:transform .3s cubic-bezier(.2,.8,.2,1);padding-bottom:var(--sb);margin:0 auto;max-width:640px}
 .sheet.show{transform:none}
 .grab{width:38px;height:5px;border-radius:3px;background:var(--bd);margin:8px auto 0;flex:none}
 .shHead{display:flex;align-items:center;justify-content:space-between;padding:8px 10px 6px 20px;flex:none}
@@ -204,7 +206,7 @@ body.dark .tab.on{background:#323846;color:#fff}
 .mono{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:14px}
 .warn{color:var(--red)}
 .infoThumb{display:block;width:100%;aspect-ratio:3/2;object-fit:contain;background:#fff;border-radius:14px;border:1px solid var(--bd)}
-.toast{position:fixed;left:50%;bottom:calc(var(--sb) + 28px);transform:translate(-50%,20px);z-index:40;max-width:min(520px,90vw);padding:12px 16px;border-radius:14px;background:#0f172a;color:#fff;font-size:14.5px;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none}
+.toast{position:absolute;left:50%;bottom:calc(var(--sb) + 28px);transform:translate(-50%,20px);z-index:40;max-width:min(520px,90vw);padding:12px 16px;border-radius:14px;background:#0f172a;color:#fff;font-size:14.5px;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 </style>
 <div class="scrim hidden" id="scrim"></div>
@@ -324,13 +326,16 @@ function symTextAnchorX(sh,opt){if(sh.tv===2)return sh.x;let originalW=textWOld(
 const $=id=>document.getElementById(id);
 svg=$('svg');stage=$('stage');shapeLayer=$('shapeLayer');
 const gridLayer=$('gridLayer'),paperLayer=$('paperLayer'),cv=$('cv'),ctx=cv.getContext('2d');
+if(navigator.standalone||matchMedia('(display-mode: standalone)').matches)document.documentElement.classList.add('standalone');
+function edgeColor(){let viewing=!$('view').classList.contains('off'),c=viewing?getComputedStyle(stage).backgroundColor:'';
+  document.documentElement.style.background=c;document.body.style.background=c;$('themeColor').setAttribute('content',viewing?c:'#172554')}
 const TABS=['model','sheet','layout'];
 let cur='model',sheetIdx=0,hidden=new Set(),hiddenC=new Set(),meta=null,V={},dashModel=false;
 
 /* ---------- Thema ---------- */
 const mq=matchMedia('(prefers-color-scheme: dark)');
 function isDark(){let t=document.documentElement.getAttribute('data-theme');return t==='dark'||(t!=='light'&&mq.matches)}
-function syncTheme(){let d=isDark();if(d!==document.body.classList.contains('dark')){document.body.classList.toggle('dark',d);DK_CACHE.clear();if(PROJ)renderAll()}}
+function syncTheme(){let d=isDark();if(d!==document.body.classList.contains('dark')){document.body.classList.toggle('dark',d);DK_CACHE.clear();if(PROJ)renderAll();edgeColor()}}
 try{mq.addEventListener('change',syncTheme)}catch(_){}
 new MutationObserver(syncTheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 syncTheme();
@@ -414,7 +419,7 @@ function setTab(t,first){if(!PROJ)return;cur=t;document.querySelectorAll('.tab')
   let L=t==='layout';cv.classList.toggle('hidden',!L);svg.classList.toggle('hidden',L);$('chips').classList.toggle('hidden',!L);stage.classList.toggle('model',t==='model');
   if(L){renderChips();let sh=PROJ.sheets[sheetIdx];showBlank(sh.components.length?null:['Leeres Blatt','Auf diesem Blatt ist nichts platziert.'])}else renderSvg();
   $('stage').setAttribute('aria-label',t==='model'?'Modellbereich':t==='sheet'?'Blattbereich':'Drucklayout '+PROJ.sheets[sheetIdx].name);
-  requestAnimationFrame(()=>{if(!view())fit(false);else applyView()})}
+  edgeColor();requestAnimationFrame(()=>{if(!view())fit(false);else applyView()})}
 function renderChips(){$('chips').innerHTML=PROJ.sheets.map((s,k)=>`<button class="chip glass${k===sheetIdx?' on':''}" role="tab" aria-selected="${k===sheetIdx}" data-k="${k}">${esc(s.name)}<i>${esc(s.format)}</i></button>`).join('');let on=$('chips').querySelector('.on');if(on)on.scrollIntoView({inline:'center',block:'nearest'})}
 $('chips').onclick=ev=>{let b=ev.target.closest('.chip');if(!b)return;sheetIdx=+b.dataset.k;setTab('layout')};
 function renderAll(){if(cur==='layout')applyView();else renderSvg()}
@@ -497,7 +502,7 @@ $('file').onchange=async ev=>{let f=ev.target.files&&ev.target.files[0];if(!f)re
 /* ---------- Navigation ---------- */
 function showViewer(){$('ttlName').textContent=meta.name;let v=$('view');v.classList.remove('off');v.setAttribute('aria-hidden','false');$('lib').setAttribute('aria-hidden','true');
   let start=cnt(PROJ.model)?'model':cnt(PROJ.sheet)?'sheet':placed()?'layout':'model';document.querySelector('.tab[data-tab="layout"]').disabled=false;setTab(start,true);renderLib()}
-function goBack(){closeSheet();let v=$('view');v.classList.add('off');v.setAttribute('aria-hidden','true');$('lib').setAttribute('aria-hidden','false');renderLib()}
+function goBack(){closeSheet();let v=$('view');v.classList.add('off');v.setAttribute('aria-hidden','true');$('lib').setAttribute('aria-hidden','false');edgeColor();renderLib()}
 $('backBtn').onclick=goBack;
 renderLib();
 }
