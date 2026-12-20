@@ -2,7 +2,7 @@
    Online: immer die neueste Fassung vom Server laden und zwischenspeichern.
    Offline: die zwischengespeicherte Fassung starten.
    Nach einer Änderung an den Dateien die Versionsnummer erhöhen. */
-const CACHE = 'jocad-viewer-v3';
+const CACHE = 'jocad-viewer-v4';
 const FILES = [
   './',
   'index.html',
